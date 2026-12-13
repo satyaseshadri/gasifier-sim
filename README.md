@@ -46,3 +46,7 @@ No tar, no kinetics, no zone structure. Sulphur is an inert solid. Ash has const
 - Species thermodynamics: GRI-Mech 3.0 NASA polynomials and graphite, as distributed with Cantera (`gasifier/data/thermo_nasa7.json`).
 - Fuel heating value correlation: Channiwala and Parikh, Fuel 81 (2002) 1051-1063.
 - Validation data: see `validation/cases.json`.
+
+## Licence
+
+MIT. See `LICENSE`. The species data in `gasifier/data/thermo_nasa7.json` come from the Cantera data files (GRI-Mech 3.0 and graphite) and keep their original terms.
