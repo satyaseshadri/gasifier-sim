@@ -1,0 +1,4 @@
+# The model itself needs only the Python standard library.
+# These are for the tests (Cantera is the independent check).
+cantera>=3.1
+pytest

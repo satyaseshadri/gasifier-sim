@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gasifier equilibrium model</title>
+<meta name="claude:search" content="An engineering tool that solves a thermodynamic equilibrium model of a biomass gasifier in the browser. The user enters fuel analysis, oxidant and steam conditions in a form or by chatting, then reads gas composition, exit temperature and cold gas efficiency, runs parameter sweeps with charts, and compares the model with published experiments. Two-pane layout with a chat column and a tabbed workspace. Also called a syngas calculator or gasification simulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: fixed chat column on the left, tabbed engineering workspace on the right; stacks below 900px. */
+:root{
+  --bg:#f4f5f3; --surface:#ffffff; --ink:#191c1b; --ink-2:#5f6664; --line:#dfe2df; --line-2:#c2c7c4;
+  --accent:#0f5d66; --accent-ink:#ffffff; --accent-soft:#e3eff0;
+  --warn-bg:#fff4d6; --warn-ink:#6b4a00; --bad-bg:#fde5e3; --bad-ink:#8c1d18; --good:#006c10;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --grid:#e7e7e7;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111413; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c; --line:#2e3231; --line-2:#474b4a;
+    --accent:#6cc3cd; --accent-ink:#0b1415; --accent-soft:#1d3336;
+    --warn-bg:#3a2e0c; --warn-ink:#f3d488; --bad-bg:#3d1a18; --bad-ink:#f3b1ac; --good:#53c556;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --grid:#303030;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111413; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c; --line:#2e3231; --line-2:#474b4a;
+  --accent:#6cc3cd; --accent-ink:#0b1415; --accent-soft:#1d3336;
+  --warn-bg:#3a2e0c; --warn-ink:#f3d488; --bad-bg:#3d1a18; --bad-ink:#f3b1ac; --good:#53c556;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --grid:#303030;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--sans);display:flex;flex-direction:column}
+h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}
+h1{font-size:17px} h2{font-size:15px} h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+header.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+header.top .meta{color:var(--ink-2);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line-2);color:var(--ink-2);margin-left:auto}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink-2)}
+.pill.ready{color:var(--good);border-color:var(--good)} .pill.ready::before{background:var(--good)}
+.pill.failed{color:var(--bad-ink);border-color:var(--bad-ink);background:var(--bad-bg)} .pill.failed::before{background:var(--bad-ink)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,380px) 1fr}
+/* chat */
+.chat{display:flex;flex-direction:column;min-height:0;background:var(--surface);border-right:1px solid var(--line)}
+.chat h2{padding:12px 16px 4px}
+.chat .sub{padding:0 16px 8px;color:var(--ink-2);font-size:13px}
+#log{flex:1;min-height:120px;overflow:auto;padding:8px 16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;padding:8px 11px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.msg.user{align-self:flex-end;background:var(--accent);color:var(--accent-ink)}
+.msg.bot{align-self:flex-start;background:var(--bg);border:1px solid var(--line)}
+.msg.note{align-self:stretch;max-width:none;background:var(--accent-soft);font-size:13px}
+.msg.tool{align-self:flex-start;font-size:12px;color:var(--ink-2);padding:0 2px;font-family:var(--mono)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 8px}
+.chip{border:1px solid var(--line-2);background:transparent;border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer;text-align:left}
+.chip:hover{background:var(--accent-soft)}
+.composer{display:flex;gap:8px;padding:10px 16px 14px;border-top:1px solid var(--line)}
+.composer textarea{flex:1;resize:none;min-height:44px;max-height:140px;padding:9px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--bg)}
+.btn{border:1px solid var(--line-2);background:var(--surface);border-radius:8px;padding:7px 13px;cursor:pointer;font-weight:500}
+.btn:hover{background:var(--accent-soft)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+/* workspace */
+.work{display:flex;flex-direction:column;min-height:0;min-width:0}
+.tabs{display:flex;gap:2px;padding:8px 16px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{border:0;background:transparent;padding:8px 14px;cursor:pointer;border-bottom:2px solid transparent;color:var(--ink-2);font-weight:500;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.panes{flex:1;min-height:0;overflow:auto;padding:16px}
+.pane{display:none;flex-direction:column;gap:16px;max-width:1080px}
+.pane.on{display:flex}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+.field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.field label{font-size:12.5px;color:var(--ink-2)}
+.field input,.field select{padding:6px 8px;border:1px solid var(--line-2);border-radius:6px;background:var(--bg);width:100%}
+.field input.bad{border-color:var(--bad-ink);background:var(--bad-bg)}
+.field .hint{font-size:11.5px;color:var(--ink-2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile .k{font-size:12px;color:var(--ink-2)} .tile .v{font:500 22px/1.2 var(--mono);font-variant-numeric:tabular-nums}
+.tile .u{font-size:12px;color:var(--ink-2);margin-left:4px;font-family:var(--sans)}
+.banner{padding:9px 12px;border-radius:8px;font-size:13.5px}
+.banner.warn{background:var(--warn-bg);color:var(--warn-ink)} .banner.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.banner.info{background:var(--accent-soft)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--ink-2);font-size:12.5px}
+td.num,th.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center}
+.bars .track{height:14px;position:relative}
+.bars .bar{height:14px;border-radius:0 4px 4px 0;min-width:1px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink-2)}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line-2);border-radius:6px;padding:6px 8px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:none;min-width:120px;z-index:2}
+.tip div{display:flex;justify-content:space-between;gap:12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.prose{max-width:68ch} .prose p{margin:0 0 8px} .prose ul{margin:0 0 8px;padding-left:18px}
+.src{font-size:12.5px;color:var(--ink-2)} a{color:var(--accent)}
+code{font-family:var(--mono);font-size:12.5px;background:var(--bg);padding:1px 4px;border-radius:4px}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--bg);padding:10px;border-radius:8px;overflow-x:auto;margin:0}
+@media (max-width:900px){
+  body{display:block;height:auto} html{height:auto}
+  main{display:flex;flex-direction:column-reverse}
+  .chat{border-right:0;border-top:1px solid var(--line)} #log{max-height:50vh}
+  .panes{overflow:visible}
+}
+@media (prefers-reduced-motion:no-preference){.bar{transition:width .25s}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Gasifier equilibrium model</h1>
+  <span class="meta" id="verline">Equilibrium with stated corrections. All figures per kg of dry fuel.</span>
+  <span class="pill" id="status">Loading solver</span>
+</header>
+<main>
+  <aside class="chat" aria-label="Chat">
+    <h2>Ask the model</h2>
+    <div class="sub">Describe a case or ask for a sweep. Every number in an answer comes from the solver on this page.</div>
+    <div id="log" aria-live="polite"></div>
+    <div class="chips" id="chips"></div>
+    <form class="composer" id="composer">
+      <textarea id="q" rows="2" placeholder="For example: wood chips at 20 % moisture, equivalence ratio 0.3" aria-label="Message"></textarea>
+      <button class="btn primary" id="send" type="submit">Send</button>
+    </form>
+  </aside>
+  <section class="work">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="inputs" aria-selected="true">Inputs</button>
+      <button class="tab" role="tab" data-tab="results" aria-selected="false">Results</button>
+      <button class="tab" role="tab" data-tab="sweep" aria-selected="false">Sweep</button>
+      <button class="tab" role="tab" data-tab="validation" aria-selected="false">Validation</button>
+      <button class="tab" role="tab" data-tab="method" aria-selected="false">Method</button>
+    </div>
+    <div class="panes">
+      <div class="pane on" id="pane-inputs"></div>
+      <div class="pane" id="pane-results"></div>
+      <div class="pane" id="pane-sweep"></div>
+      <div class="pane" id="pane-validation"></div>
+      <div class="pane" id="pane-method"></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+"use strict";
+/* ---------- small helpers ---------- */
+function el(tag, attrs, kids){
+  const n = document.createElement(tag);
+  if (attrs) for (const k in attrs){
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of [].concat(kids || [])) if (c != null) n.append(c);
+  return n;
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs){ const n = document.createElementNS(SVGNS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; }
+const $ = id => document.getElementById(id);
+function fmt(v, d){ if (v == null || !isFinite(v)) return "n/a"; return Number(v).toFixed(d == null ? 2 : d); }
+
+const SERIES = [["H2","var(--s1)"],["CO","var(--s2)"],["CO2","var(--s3)"],["CH4","var(--s4)"],["N2","var(--s5)"]];
+const SPECIES_LABEL = {H2:"H₂", CO:"CO", CO2:"CO₂", CH4:"CH₄", N2:"N₂", H2O:"H₂O", AR:"Ar", O2:"O₂", C2H4:"C₂H₄", C2H6:"C₂H₆", NH3:"NH₃", H:"H", OH:"OH"};
+
+const GROUPS = [
+  ["Fuel, dry basis", [["C","Carbon","wt %"],["H","Hydrogen","wt %"],["O","Oxygen","wt %"],["N","Nitrogen","wt %"],["S","Sulphur","wt %"],["ash","Ash","wt %"],
+    ["moisture_wet_pct","Moisture","% of wet fuel"],["hhv_dry_MJ_kg","Higher heating value","MJ/kg dry; blank uses correlation"]]],
+  ["Oxidant", [["equivalence_ratio","Equivalence ratio","O₂ supplied / stoichiometric"],["air_fuel_ratio","Oxidant to fuel ratio","kg/kg dry; blank uses equivalence ratio"],
+    ["o2_purity","O₂ in oxidant","mole fraction; air is 0.2095"],["T_oxidant_C","Oxidant temperature","°C"]]],
+  ["Steam", [["steam_fuel_ratio","Steam to fuel ratio","kg/kg dry"],["T_steam_C","Steam temperature","°C"]]],
+  ["Operation and corrections", [["pressure_bar","Pressure","bar abs"],["mode","Energy balance",""],["T_fixed_C","Exit temperature","°C; fixed temperature mode only"],
+    ["carbon_conversion","Carbon conversion","fraction of fuel carbon gasified"],["methane_bypass","Methane bypass","fraction of fuel carbon leaving as CH₄"],["heat_loss_pct","Heat loss","% of fuel HHV"]]],
+];
+const OPTIONAL = new Set(["hhv_dry_MJ_kg","air_fuel_ratio"]);
+const SWEEPABLE = ["equivalence_ratio","moisture_wet_pct","steam_fuel_ratio","o2_purity","T_oxidant_C","pressure_bar","carbon_conversion","methane_bypass","heat_loss_pct"];
+
+const S = { py:null, api:null, meta:null, inputs:{}, result:null, pinned:null, sweep:null, validation:null, version:null, sample:null, history:[], busy:false };
+
+/* ---------- solver ---------- */
+const PY_FILES = ["gasifier/__init__.py","gasifier/thermo.py","gasifier/equilibrium.py","gasifier/model.py","gasifier/data/thermo_nasa7.json"];
+function call(cmd, payload){
+  if (!S.api) return {ok:false, error:"The solver has not loaded yet."};
+  return JSON.parse(S.api(cmd, JSON.stringify(payload || {})));
+}
+async function boot(){
+  try{
+    const [ver, val] = await Promise.all([
+      fetch("data/version.json").then(r => r.json()).catch(() => null),
+      fetch("data/validation.json").then(r => r.json()).catch(() => null)]);
+    S.version = ver; S.validation = val;
+    const py = await loadPyodide({indexURL:"https://cdn.jsdelivr.net/pyodide/v0.26.4/full/"});
+    py.FS.mkdirTree("/home/pyodide/gasifier/data");
+    for (const f of PY_FILES){
+      const r = await fetch("py/" + f);
+      if (!r.ok) throw new Error("could not read " + f);
+      py.FS.writeFile("/home/pyodide/" + f, await r.text());
+    }
+    py.runPython(`
+import json, sys
+sys.path.insert(0, "/home/pyodide")
+import gasifier
+from gasifier import model
+def api(cmd, payload):
+    p = json.loads(payload)
+    try:
+        if cmd == "run":
+            out = gasifier.run(p)
+        elif cmd == "sweep":
+            out = gasifier.sweep(p["inputs"], p["parameter"], p["values"])
+        elif cmd == "meta":
+            out = {"defaults": model.DEFAULT_INPUTS, "doc": model.INPUT_DOC, "ranges": model.RANGES,
+                   "version": gasifier.__version__, "species": gasifier.DEFAULT_SPECIES}
+        else:
+            raise ValueError("unknown command")
+        return json.dumps({"ok": True, "data": out})
+    except Exception as exc:
+        return json.dumps({"ok": False, "error": str(exc), "kind": type(exc).__name__})
+`);
+    S.api = py.globals.get("api");
+    const m = call("meta");
+    if (!m.ok) throw new Error(m.error);
+    S.meta = m.data; S.inputs = Object.assign({}, m.data.defaults);
+    $("status").textContent = "Solver ready"; $("status").className = "pill ready";
+    const v = S.version;
+    $("verline").textContent = "Model " + m.data.version + (v && v.commit ? ", repository commit " + v.commit : "") + (v && v.built ? ", built " + v.built : "") + ". All figures per kg of dry fuel.";
+    renderInputs(); runCase(false); renderSweepPane(); renderValidation(); renderMethod();
+  }catch(e){
+    $("status").textContent = "Solver failed to load"; $("status").className = "pill failed";
+    $("pane-inputs").replaceChildren(el("div",{class:"banner bad",text:"The solver could not start in this browser (" + (e && e.message || e) + "). Reload the page. If it fails again, the model can be run from the repository with Python."}));
+  }
+}
+
+/* ---------- tabs ---------- */
+function showTab(name){
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false"));
+  document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "pane-" + name));
+}
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab)));
+
+/* ---------- inputs ---------- */
+function refCases(){ return (S.validation && S.validation.cases) || []; }
+function renderInputs(){
+  const pane = $("pane-inputs"); pane.replaceChildren();
+  const sel = el("select",{id:"preset","aria-label":"Load a case"},[el("option",{value:"",text:"Load a case…"}), el("option",{value:"__default",text:"Default: generic wood, air"})]);
+  for (const c of refCases()) sel.append(el("option",{value:c.id,text:"Published: " + c.title}));
+  sel.addEventListener("change", () => { if (sel.value){ loadCase(sel.value); sel.value = ""; } });
+  pane.append(el("div",{class:"row"},[
+    el("div",{class:"field",style:"min-width:240px"},[sel]),
+    el("button",{class:"btn primary",id:"runbtn",type:"button",text:"Run case",onclick:() => runCase(true)}),
+    el("span",{class:"src",id:"casename",text:S.inputs.fuel_name || ""})]));
+  pane.append(el("div",{id:"inperr"}));
+  for (const [title, fields] of GROUPS){
+    const grid = el("div",{class:"grid"});
+    for (const [key, label, hint] of fields){
+      let input;
+      if (key === "mode"){
+        input = el("select",{id:"in-" + key},[el("option",{value:"adiabatic",text:"Adiabatic (solve temperature)"}), el("option",{value:"fixed_T",text:"Fixed exit temperature"})]);
+        input.value = S.inputs.mode;
+      } else {
+        input = el("input",{id:"in-" + key,type:"text",inputmode:"decimal",autocomplete:"off"});
+        input.value = S.inputs[key] == null ? "" : String(S.inputs[key]);
+      }
+      input.addEventListener("change", () => readForm());
+      const r = S.meta.ranges[key];
+      const h = hint + (r ? (hint ? "; " : "") + "range " + r[0] + " to " + r[1] : "");
+      grid.append(el("div",{class:"field"},[el("label",{for:"in-" + key,text:label}), input, el("span",{class:"hint",text:h})]));
+    }
+    pane.append(el("div",{class:"card"},[el("h3",{text:title}), grid]));
+  }
+}
+function readForm(){
+  const out = {fuel_name:S.inputs.fuel_name, cp_ash_J_kgK:S.inputs.cp_ash_J_kgK}; let bad = null;
+  for (const [, fields] of GROUPS) for (const [key, label] of fields){
+    const node = $("in-" + key); if (!node) continue;
+    if (key === "mode"){ out.mode = node.value; continue; }
+    const t = node.value.trim().replace(",", ".");
+    node.classList.remove("bad");
+    if (t === ""){ if (OPTIONAL.has(key)) out[key] = null; else { node.classList.add("bad"); bad = bad || (label + " is empty."); } continue; }
+    const v = Number(t);
+    if (!isFinite(v)){ node.classList.add("bad"); bad = bad || (label + " is not a number."); continue; }
+    out[key] = v;
+  }
+  if (!bad) S.inputs = out;
+  return bad;
+}
+function setInputs(patch){
+  const known = S.meta.defaults, applied = {}, rejected = [];
+  for (const k in patch){ if (k in known){ S.inputs[k] = patch[k]; applied[k] = patch[k]; } else rejected.push(k); }
+  if ("equivalence_ratio" in applied && !("air_fuel_ratio" in applied)) S.inputs.air_fuel_ratio = null;
+  renderInputs();
+  return {applied, rejected};
+}
+function loadCase(id){
+  if (id === "__default"){ S.inputs = Object.assign({}, S.meta.defaults); }
+  else {
+    const c = refCases().find(x => x.id === id); if (!c) return {error:"No such case."};
+    S.inputs = Object.assign({}, S.meta.defaults, c.inputs, {fuel_name:c.title});
+  }
+  renderInputs(); return runCase(true);
+}
+function runCase(switchTab){
+  if ($("in-C")){ const bad = readForm(); if (bad){ showInputError(bad); return {error:bad}; } }
+  const r = call("run", S.inputs);
+  if (!r.ok){ showInputError(r.error); if (switchTab) showTab("inputs"); return {error:r.error}; }
+  showInputError(null); S.result = r.data; renderResults(); if (switchTab) showTab("results");
+  return summary(r.data);
+}
+function showInputError(msg){ const box = $("inperr"); if (!box) return; box.replaceChildren(); if (msg) box.append(el("div",{class:"banner bad",text:"The case did not run: " + msg})); }
+function summary(r){
+  const d = r.dry_gas_vol_pct, pick = {}; for (const [s] of SERIES) pick[s] = +fmt(d[s], 2);
+  return {T_exit_C:+fmt(r.T_exit_C,1), dry_gas_vol_pct:pick, gas_lhv_MJ_per_Nm3:+fmt(r.gas_lhv_MJ_per_Nm3,2), dry_gas_yield_Nm3_per_kg:+fmt(r.dry_gas_yield_Nm3_per_kg,3),
+    cold_gas_efficiency_lhv_pct:+fmt(r.cold_gas_efficiency_lhv_pct,1), h2_co_ratio:r.h2_co_ratio == null ? null : +fmt(r.h2_co_ratio,2), equivalence_ratio:+fmt(r.equivalence_ratio,3),
+    carbon_activity:r.carbon_activity, heat_duty_MJ_per_kg:r.heat_duty_MJ_per_kg, warnings:r.warnings};
+}
+
+/* ---------- results ---------- */
+function tile(k, v, u){ return el("div",{class:"tile"},[el("div",{class:"k",text:k}), el("div",{class:"v"},[v, el("span",{class:"u",text:u})])]); }
+function compBars(d){
+  const box = el("div",{class:"bars"}); const max = Math.max(...SERIES.map(([s]) => d[s] || 0), 1);
+  for (const [s, c] of SERIES){
+    const bar = el("div",{class:"bar",style:"background:" + c + ";width:" + (100 * (d[s] || 0) / max).toFixed(2) + "%",title:SPECIES_LABEL[s] + " " + fmt(d[s], 2) + " vol % dry"});
+    box.append(el("div",{text:SPECIES_LABEL[s]}), el("div",{class:"track"},[bar]), el("div",{class:"num",text:fmt(d[s], 2) + " %"}));
+  }
+  return box;
+}
+function renderResults(){
+  const r = S.result, pane = $("pane-results"); pane.replaceChildren(); if (!r) return;
+  for (const w of r.warnings) pane.append(el("div",{class:"banner warn",text:w}));
+  const fixed = r.inputs.mode === "fixed_T";
+  pane.append(el("div",{class:"tiles"},[
+    tile(fixed ? "Exit temperature (fixed)" : "Exit temperature", fmt(r.T_exit_C, 0), "°C"),
+    tile("Cold gas efficiency, LHV", fmt(r.cold_gas_efficiency_lhv_pct, 1), "%"),
+    tile("Dry gas LHV", fmt(r.gas_lhv_MJ_per_Nm3, 2), "MJ/Nm³"),
+    tile("Dry gas yield", fmt(r.dry_gas_yield_Nm3_per_kg, 2), "Nm³/kg"),
+    tile("H₂/CO", fmt(r.h2_co_ratio, 2), "mol/mol"),
+    fixed ? tile("Heat to supply", fmt(r.heat_duty_MJ_per_kg, 2), "MJ/kg") : null]));
+  const p = S.pinned;
+  const rows = [["Exit temperature, °C", x => fmt(x.T_exit_C, 1)],["Equivalence ratio", x => fmt(x.equivalence_ratio, 3)],["Oxidant, kg/kg dry fuel", x => fmt(x.oxidant_kg_per_kg, 3)],
+    ...SERIES.map(([s]) => [SPECIES_LABEL[s] + ", vol % dry", x => fmt(x.dry_gas_vol_pct[s], 2)]),
+    ["H₂O in wet gas, vol %", x => fmt(x.wet_gas_vol_pct.H2O, 2)],["Dry gas LHV, MJ/Nm³", x => fmt(x.gas_lhv_MJ_per_Nm3, 2)],["Dry gas HHV, MJ/Nm³", x => fmt(x.gas_hhv_MJ_per_Nm3, 2)],
+    ["Dry gas yield, Nm³/kg", x => fmt(x.dry_gas_yield_Nm3_per_kg, 3)],["Cold gas efficiency LHV, %", x => fmt(x.cold_gas_efficiency_lhv_pct, 1)],["Cold gas efficiency HHV, %", x => fmt(x.cold_gas_efficiency_hhv_pct, 1)],
+    ["Char, kg/kg dry fuel", x => fmt(x.char_kg_per_kg, 4)],["Carbon activity (Boudouard)", x => fmt(x.carbon_activity, 3)],
+    ["Fuel HHV, MJ/kg dry", x => fmt(x.fuel_hhv_dry_MJ_kg, 2) + (x.fuel_hhv_source === "input" ? "" : " (correlation)")],
+    ["Element balance error", x => Number(x.element_balance_error).toExponential(1)],["Energy balance error", x => Number(x.energy_balance_error).toExponential(1)]];
+  const tb = el("tbody"); for (const [k, f] of rows) tb.append(el("tr",null,[el("td",{text:k}), el("td",{class:"num",text:f(r)}), p ? el("td",{class:"num",text:f(p)}) : null]));
+  const table = el("table",null,[el("thead",null,[el("tr",null,[el("th",{text:"Quantity"}), el("th",{text:"This case"}), p ? el("th",{text:"Pinned case"}) : null])]), tb]);
+  pane.append(el("div",{class:"two"},[
+    el("div",{class:"card"},[el("h3",{text:"Dry gas composition, vol %"}), compBars(r.dry_gas_vol_pct)]),
+    el("div",{class:"card"},[el("h3",{text:"Actions"}), el("div",{class:"row"},[
+      el("button",{class:"btn",type:"button",text:p ? "Replace pinned case" : "Pin this case to compare",onclick:() => { S.pinned = S.result; renderResults(); }}),
+      p ? el("button",{class:"btn",type:"button",text:"Clear pinned case",onclick:() => { S.pinned = null; renderResults(); }}) : null,
+      copyBtn("Copy case as JSON", () => JSON.stringify(r, null, 2))]),
+      el("div",{class:"src",text:r.basis})])]));
+  pane.append(el("div",{class:"card"},[el("h3",{text:"Result table"}), el("div",{class:"scroll"},[table])]));
+}
+function copyBtn(label, getText){
+  const b = el("button",{class:"btn",type:"button",text:label});
+  b.addEventListener("click", async () => { try{ await navigator.clipboard.writeText(getText()); b.textContent = "Copied"; }catch(e){ b.textContent = "Copy was blocked"; } setTimeout(() => b.textContent = label, 1500); });
+  return b;
+}
+
+/* ---------- charts ---------- */
+function niceTicks(lo, hi, n){
+  if (hi <= lo) hi = lo + 1;
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag, t = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) t.push(+v.toFixed(10));
+  return t;
+}
+function lineChart(o){ // o: {x:[], series:[{name,color,values}], xLabel, yLabel, zero, digits}
+  const W = 640, H = o.height || 300, m = {l:48, r:14, t:10, b:38};
+  const wrap = el("div",{class:"chart"}), g = svg("svg",{viewBox:"0 0 " + W + " " + H, role:"img", "aria-label":o.yLabel + " against " + o.xLabel});
+  const all = o.series.flatMap(s => s.values).filter(v => v != null);
+  if (!all.length){ wrap.append(el("div",{class:"src",text:"No converged points to plot."})); return wrap; }
+  let lo = o.zero ? 0 : Math.min(...all), hi = Math.max(...all); if (!o.zero){ const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad; }
+  const yt = niceTicks(lo, hi, 5); lo = Math.min(lo, yt[0]); hi = Math.max(hi, yt[yt.length - 1]);
+  const x0 = o.x[0], x1 = o.x[o.x.length - 1];
+  const X = v => m.l + (W - m.l - m.r) * (x1 === x0 ? 0.5 : (v - x0) / (x1 - x0)), Y = v => H - m.b - (H - m.t - m.b) * (v - lo) / (hi - lo);
+  for (const t of yt){
+    g.append(svg("line",{x1:m.l, x2:W - m.r, y1:Y(t), y2:Y(t), stroke:"var(--grid)", "stroke-width":1}));
+    const tx = svg("text",{x:m.l - 6, y:Y(t) + 4, "text-anchor":"end", "font-size":11, fill:"var(--ink-2)"}); tx.textContent = String(t); g.append(tx);
+  }
+  for (const t of niceTicks(x0, x1, 6)){
+    if (t < Math.min(x0, x1) - 1e-9 || t > Math.max(x0, x1) + 1e-9) continue;
+    const tx = svg("text",{x:X(t), y:H - m.b + 15, "text-anchor":"middle", "font-size":11, fill:"var(--ink-2)"}); tx.textContent = String(t); g.append(tx);
+  }
+  g.append(svg("line",{x1:m.l, x2:W - m.r, y1:H - m.b, y2:H - m.b, stroke:"var(--line-2)", "stroke-width":1}));
+  const xl = svg("text",{x:(m.l + W - m.r) / 2, y:H - 6, "text-anchor":"middle", "font-size":11.5, fill:"var(--ink-2)"}); xl.textContent = o.xLabel; g.append(xl);
+  for (const s of o.series){
+    let d = "", pen = false;
+    s.values.forEach((v, i) => { if (v == null){ pen = false; return; } d += (pen ? "L" : "M") + X(o.x[i]).toFixed(1) + " " + Y(v).toFixed(1); pen = true; });
+    g.append(svg("path",{d, fill:"none", stroke:s.color, "stroke-width":2, "stroke-linejoin":"round", "stroke-linecap":"round"}));
+    if (o.x.length <= 25) s.values.forEach((v, i) => { if (v != null) g.append(svg("circle",{cx:X(o.x[i]), cy:Y(v), r:3, fill:s.color, stroke:"var(--surface)", "stroke-width":1.5})); });
+  }
+  const cross = svg("line",{y1:m.t, y2:H - m.b, stroke:"var(--line-2)", "stroke-width":1, visibility:"hidden"}); g.append(cross);
+  const hit = svg("rect",{x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:"transparent"}); g.append(hit);
+  const tip = el("div",{class:"tip"}); wrap.append(g, tip);
+  function move(ev){
+    const r = g.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width; let bi = 0, bd = Infinity;
+    o.x.forEach((v, i) => { const dd = Math.abs(X(v) - px); if (dd < bd){ bd = dd; bi = i; } });
+    cross.setAttribute("x1", X(o.x[bi])); cross.setAttribute("x2", X(o.x[bi])); cross.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("div",null,[el("strong",{text:o.xLabel.split(",")[0]}), el("span",{class:"num",text:String(+o.x[bi].toFixed(4))})]));
+    for (const s of o.series) tip.append(el("div",null,[el("span",null,[el("span",{class:"sw",style:"background:" + s.color}), s.name]), el("span",{class:"num",text:fmt(s.values[bi], o.digits)})]));
+    tip.style.display = "block";
+    const left = X(o.x[bi]) * r.width / W; tip.style.left = Math.min(Math.max(left + 12, 0), Math.max(r.width - 150, 0)) + "px"; tip.style.top = "8px";
+  }
+  hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move);
+  hit.addEventListener("pointerleave", () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); });
+  return wrap;
+}
+
+/* ---------- sweep ---------- */
+function renderSweepPane(){
+  const pane = $("pane-sweep"); pane.replaceChildren();
+  const sel = el("select",{id:"sw-param"}); for (const k of SWEEPABLE) sel.append(el("option",{value:k,text:labelOf(k)}));
+  const cur = S.sweep ? S.sweep.spec : {parameter:"equivalence_ratio", from:0.2, to:0.45, steps:11};
+  sel.value = cur.parameter;
+  const f = (id, label, v) => el("div",{class:"field",style:"max-width:120px"},[el("label",{for:id,text:label}), el("input",{id, type:"text", inputmode:"decimal", value:String(v)})]);
+  pane.append(el("div",{class:"card"},[el("h3",{text:"One-parameter sweep on the current inputs"}), el("div",{class:"row",style:"align-items:flex-end"},[
+    el("div",{class:"field",style:"min-width:220px"},[el("label",{for:"sw-param",text:"Parameter"}), sel]), f("sw-from","From",cur.from), f("sw-to","To",cur.to), f("sw-steps","Points",cur.steps),
+    el("button",{class:"btn primary",type:"button",text:"Run sweep",onclick:() => { const r = runSweep({parameter:sel.value, from:Number($("sw-from").value), to:Number($("sw-to").value), steps:Number($("sw-steps").value)}); if (r.error) $("sw-out").replaceChildren(el("div",{class:"banner bad",text:r.error})); }})])]));
+  pane.append(el("div",{id:"sw-out",style:"display:flex;flex-direction:column;gap:16px"}));
+  if (S.sweep) drawSweep(); else $("sw-out").append(el("div",{class:"banner info",text:"Choose a parameter and a range, then run the sweep. Other inputs stay as set on the Inputs tab."}));
+}
+function labelOf(k){ for (const [, fs] of GROUPS) for (const [key, label, hint] of fs) if (key === k) return label + (hint ? ", " + hint.split(";")[0] : ""); return k; }
+function runSweep(spec){
+  const n = Math.round(spec.steps);
+  if (!SWEEPABLE.includes(spec.parameter)) return {error:"That input cannot be swept. Sweepable inputs: " + SWEEPABLE.join(", ") + "."};
+  if (!(isFinite(spec.from) && isFinite(spec.to) && n >= 2 && n <= 61 && spec.from !== spec.to)) return {error:"A sweep needs two different limits and 2 to 61 points."};
+  const values = []; for (let i = 0; i < n; i++) values.push(+(spec.from + (spec.to - spec.from) * i / (n - 1)).toFixed(6));
+  const r = call("sweep", {inputs:S.inputs, parameter:spec.parameter, values});
+  if (!r.ok) return {error:r.error};
+  S.sweep = {spec:{parameter:spec.parameter, from:spec.from, to:spec.to, steps:n}, rows:r.data};
+  renderSweepPane(); showTab("sweep");
+  const ok = r.data.filter(x => x.result);
+  return {parameter:spec.parameter, points:n, failed:n - ok.length,
+    rows:ok.filter((_, i) => ok.length <= 13 || i % Math.ceil(ok.length / 13) === 0 || i === ok.length - 1).map(x => Object.assign({value:x.value}, (s => ({T_exit_C:s.T_exit_C, dry_gas_vol_pct:s.dry_gas_vol_pct, gas_lhv_MJ_per_Nm3:s.gas_lhv_MJ_per_Nm3, cold_gas_efficiency_lhv_pct:s.cold_gas_efficiency_lhv_pct}))(summary(x.result))))};
+}
+function drawSweep(){
+  const out = $("sw-out"); out.replaceChildren(); const {spec, rows} = S.sweep, xl = labelOf(spec.parameter);
+  const failed = rows.filter(r => r.error);
+  if (failed.length) out.append(el("div",{class:"banner warn",text:failed.length + " of " + rows.length + " points did not solve. First reason: " + failed[0].error}));
+  const x = rows.map(r => r.value), get = f => rows.map(r => r.result ? f(r.result) : null);
+  const legend = el("div",{class:"legend"}); for (const [s, c] of SERIES) legend.append(el("span",null,[el("span",{class:"sw",style:"background:" + c}), SPECIES_LABEL[s]]));
+  out.append(el("div",{class:"card"},[el("h3",{text:"Dry gas composition, vol %"}), legend,
+    lineChart({x, xLabel:xl, yLabel:"Dry gas composition, vol %", zero:true, digits:2, series:SERIES.map(([s, c]) => ({name:SPECIES_LABEL[s], color:c, values:get(r => r.dry_gas_vol_pct[s])}))})]));
+  out.append(el("div",{class:"two"},[
+    el("div",{class:"card"},[el("h3",{text:"Exit temperature, °C"}), lineChart({x, xLabel:xl, yLabel:"Exit temperature", height:240, digits:0, series:[{name:"T exit", color:"var(--s1)", values:get(r => r.T_exit_C)}]})]),
+    el("div",{class:"card"},[el("h3",{text:"Cold gas efficiency (LHV), %"}), lineChart({x, xLabel:xl, yLabel:"Cold gas efficiency", height:240, digits:1, series:[{name:"CGE", color:"var(--s1)", values:get(r => r.cold_gas_efficiency_lhv_pct)}]})])]));
+  const head = [xl.split(",")[0], "T exit, °C", ...SERIES.map(([s]) => SPECIES_LABEL[s]), "LHV, MJ/Nm³", "Yield, Nm³/kg", "CGE, %", "Carbon activity"];
+  const tb = el("tbody"), csv = [head.join("\t")];
+  for (const r of rows){
+    const q = r.result, cells = q ? [String(r.value), fmt(q.T_exit_C, 0), ...SERIES.map(([s]) => fmt(q.dry_gas_vol_pct[s], 2)), fmt(q.gas_lhv_MJ_per_Nm3, 2), fmt(q.dry_gas_yield_Nm3_per_kg, 3), fmt(q.cold_gas_efficiency_lhv_pct, 1), fmt(q.carbon_activity, 2)] : [String(r.value), "no solution"];
+    csv.push(cells.join("\t")); tb.append(el("tr",null,cells.map((c, i) => el("td",{class:"num", colspan:!q && i === 1 ? head.length - 1 : null, text:c}))));
+  }
+  out.append(el("div",{class:"card"},[el("div",{class:"row"},[el("h3",{text:"Sweep table"}), copyBtn("Copy table", () => csv.join("\n"))]),
+    el("div",{class:"scroll"},[el("table",null,[el("thead",null,[el("tr",null,head.map(h => el("th",{text:h})))]), tb])])]));
+}
+
+/* ---------- validation ---------- */
+function renderValidation(){
+  const pane = $("pane-validation"); pane.replaceChildren(); const V = S.validation;
+  if (!V || !V.cases || !V.cases.length){ pane.append(el("div",{class:"banner info",text:"No published reference cases are bundled with this build."})); return; }
+  pane.append(el("div",{class:"prose"},[el("p",{text:V.statement || ""})]));
+  for (const c of V.cases){
+    const card = el("div",{class:"card"},[el("h2",{text:c.title}), el("div",{class:"src",text:c.reactor + ". " + (c.conditions || "")})]);
+    const cols = [["Pure equilibrium", {carbon_conversion:1, methane_bypass:0, heat_loss_pct:0}]];
+    if (c.corrections) cols.push([c.corrections_label || "With stated corrections", c.corrections]);
+    const res = cols.map(([, patch]) => call("run", Object.assign({}, S.meta.defaults, c.inputs, patch)));
+    const head = el("tr",null,[el("th",{text:"Dry gas, vol %"}), el("th",{text:"Measured"})]);
+    cols.forEach(([name]) => head.append(el("th",{text:name}), el("th",{text:"Difference"})));
+    const tb = el("tbody");
+    for (const [s] of SERIES){
+      if (c.measured[s] == null) continue;
+      const tr = el("tr",null,[el("td",{text:SPECIES_LABEL[s]}), el("td",{class:"num",text:fmt(c.measured[s], 1)})]);
+      res.forEach(r => { if (r.ok){ const v = r.data.dry_gas_vol_pct[s]; tr.append(el("td",{class:"num",text:fmt(v, 1)}), el("td",{class:"num",text:(v - c.measured[s] >= 0 ? "+" : "−") + fmt(Math.abs(v - c.measured[s]), 1)})); } else tr.append(el("td",{colspan:2,text:"no solution"})); });
+      tb.append(tr);
+    }
+    const tr = el("tr",null,[el("td",{text:"Exit temperature, °C"}), el("td",{class:"num",text:c.measured_T_C == null ? "not reported" : fmt(c.measured_T_C, 0)})]);
+    res.forEach(r => tr.append(el("td",{class:"num",text:r.ok ? fmt(r.data.T_exit_C, 0) : "n/a"}), el("td",{text:""}))); tb.append(tr);
+    card.append(el("div",{class:"scroll"},[el("table",null,[el("thead",null,[head]), tb])]));
+    if (c.notes) card.append(el("div",{class:"src",text:c.notes}));
+    const src = el("div",{class:"src"},["Source: " + c.source.citation + (c.source.where ? " (" + c.source.where + ")" : "") + ". "]);
+    if (c.source.read_from) src.append("Figures read from: " + c.source.read_from + ". ");
+    if (c.source.url && c.source.url.startsWith("https://")) src.append(el("a",{href:c.source.url,target:"_blank",rel:"noopener",text:"Open source"}));
+    card.append(src, el("div",{class:"row"},[el("button",{class:"btn",type:"button",text:"Load this case into Inputs",onclick:() => loadCase(c.id)})]));
+    pane.append(card);
+  }
+}
+
+/* ---------- method ---------- */
+function renderMethod(){
+  const pane = $("pane-method"); pane.replaceChildren(); const v = S.version || {};
+  const P = t => el("p",{text:t}), L = items => el("ul",null,items.map(t => el("li",{text:t})));
+  const prose = el("div",{class:"prose card"},[
+    el("h2",{text:"What the model does"}),
+    P("The fuel is defined by its dry ultimate analysis, moisture and higher heating value. The fuel formation enthalpy is taken from the heating value. The elements that are gasified reach gas-phase chemical equilibrium at the exit temperature and pressure. In adiabatic mode the exit temperature closes the energy balance."),
+    el("h2",{text:"Corrections"}),
+    L(["Carbon conversion: the stated fraction of fuel carbon is gasified. The rest leaves as char at the exit temperature.",
+       "Methane bypass: the stated fraction of fuel carbon leaves as methane that does not take part in the equilibrium.",
+       "Heat loss: a stated percentage of the fuel higher heating value is removed from the energy balance.",
+       "The three corrections are inputs. With carbon conversion 1, methane bypass 0 and heat loss 0 the result is pure equilibrium."]),
+    el("h2",{text:"Limits"}),
+    L(["No tar, no kinetics and no zone structure. A real downdraft gasifier is not at equilibrium, and equilibrium usually over-predicts hydrogen and under-predicts methane.",
+       "Sulphur is carried as an inert solid. Ash has a constant specific heat.",
+       "Carbon activity above 1 means solid carbon is thermodynamically stable and a gas-only equilibrium overstates conversion. The page flags this.",
+       "Species: " + S.meta.species.map(s => SPECIES_LABEL[s] || s).join(", ") + ". Ideal gas."]),
+    el("h2",{text:"Solver and checks"}),
+    P("Gibbs energy minimisation by the element-potential method of the NASA CEA program (NASA Reference Publication 1311), written in plain Python and run in this page with Pyodide. Species data are the NASA polynomials of GRI-Mech 3.0 as distributed with Cantera. The repository tests compare the solver with Cantera on every change, at fixed temperature and for the adiabatic case."),
+    P("Fuel heating value correlation, used when no measured value is entered: Channiwala and Parikh, Fuel 81 (2002) 1051-1063."),
+    el("h2",{text:"Reproduce outside this page"}),
+    el("pre",{text:"git clone " + (v.repo_url || "<repository url>") + "\ncd gasifier-sim\npip install -r requirements.txt\npython -m pytest -q          # includes the Cantera cross-check\npython -m gasifier cases/example_air_blown.json"}),
+    P("This page was built from model version " + S.meta.version + (v.commit ? ", commit " + v.commit : "") + (v.built ? ", on " + v.built : "") + ". The files under py/ on this page are the repository files, unchanged.")]);
+  if (v.repo_url && v.repo_url.startsWith("https://")) prose.append(el("p",null,[el("a",{href:v.repo_url,target:"_blank",rel:"noopener",text:"Open the repository"})]));
+  pane.append(prose);
+}
+
+/* ---------- chat ---------- */
+function addMsg(kind, text){ const n = el("div",{class:"msg " + kind,text}); $("log").append(n); $("log").scrollTop = $("log").scrollHeight; return n; }
+const TOOLS = [
+  {name:"set_inputs", description:"Change one or more model inputs on the form. Does not run the case. Keys must be model input names.",
+   inputSchema:{type:"object",properties:{inputs:{type:"object",description:"input name to value; use null to clear hhv_dry_MJ_kg or air_fuel_ratio"}},required:["inputs"]},
+   execute: a => { addMsg("tool","set inputs"); const r = setInputs(a.inputs || {}); showTab("inputs"); return r; }},
+  {name:"run_case", description:"Solve the current inputs and show the Results tab. Optionally change inputs first. Returns the result summary.",
+   inputSchema:{type:"object",properties:{inputs:{type:"object",description:"optional input changes to apply before solving"}}},
+   execute: a => { addMsg("tool","run case"); if (a && a.inputs) setInputs(a.inputs); return runCase(true); }},
+  {name:"run_sweep", description:"Vary one input over a range with the other inputs fixed, and show the Sweep tab with charts. Returns a table of results.",
+   inputSchema:{type:"object",properties:{parameter:{type:"string",enum:SWEEPABLE},from:{type:"number"},to:{type:"number"},steps:{type:"integer",description:"number of points, 2 to 61"}},required:["parameter","from","to"]},
+   execute: a => { addMsg("tool","run sweep: " + a.parameter); return runSweep({parameter:a.parameter, from:a.from, to:a.to, steps:a.steps || 11}); }},
+  {name:"load_published_case", description:"Load one of the bundled published experimental cases into the inputs and solve it. Returns the model result and the measured values.",
+   inputSchema:{type:"object",properties:{id:{type:"string"}},required:["id"]},
+   execute: a => { addMsg("tool","load published case"); const c = refCases().find(x => x.id === a.id); if (!c) return {error:"Unknown id. Available: " + refCases().map(x => x.id).join(", ")}; return {model:loadCase(a.id), measured_dry_gas_vol_pct:c.measured, source:c.source.citation}; }},
+  {name:"pin_case", description:"Pin the current result so the next result is shown beside it for comparison.",
+   inputSchema:{type:"object",properties:{}}, execute: () => { S.pinned = S.result; renderResults(); return {pinned:true}; }},
+];
+function instructions(){
+  const doc = Object.entries(S.meta.doc).map(([k, d]) => "- " + k + ": " + d + (S.meta.ranges[k] ? " [" + S.meta.ranges[k].join(" to ") + "]" : "")).join("\n");
+  const cases = refCases().map(c => "- " + c.id + ": " + c.title + " (" + c.reactor + ")").join("\n") || "- none";
+  return "You are the assistant inside a web page that runs a thermodynamic equilibrium model of a gasifier. The reader is an expert in gasification. " +
+    "The model: gas-phase Gibbs minimisation at exit temperature and pressure, basis 1 kg dry fuel, with three stated corrections (carbon_conversion, methane_bypass, heat_loss_pct). No tar, no kinetics, no zones.\n" +
+    "Rules:\n1. Every number you state must come from a tool result in this conversation or from the current state below. Never estimate a result yourself.\n" +
+    "2. To answer a what-if question, call the tools. Use run_case for one case and run_sweep for a trend.\n" +
+    "3. If the user gives fuel data on another basis (as received, dry ash free), convert to dry basis, say that you did, and show the converted figures.\n" +
+    "4. If something is outside the model (tar, residence time, bed geometry, kinetics, fluid dynamics), say so plainly and do not improvise a figure.\n" +
+    "5. If a needed input is missing, ask one short question, or state the default you used.\n" +
+    "6. Plain text only: no markdown, no asterisks, no tables. Short sentences. State units.\n" +
+    "7. Report warnings returned by the solver.\n\nModel inputs:\n" + doc + "\n\nPublished cases bundled with the page:\n" + cases +
+    "\n\nCurrent inputs: " + JSON.stringify(S.inputs) + "\nCurrent result: " + (S.result ? JSON.stringify(summary(S.result)) : "none") + "\n\nUser message:\n";
+}
+async function send(text){
+  if (S.busy || !text.trim()) return;
+  addMsg("user", text);
+  if (!S.sample){ addMsg("note","Chat is not available in this view. The form, sweeps and validation work without it."); return; }
+  if (!S.api){ addMsg("note","The solver is still loading. Try again in a moment."); return; }
+  S.busy = true; $("send").disabled = true;
+  const bubble = addMsg("bot","Working…");
+  const msgs = S.history.slice(-12).concat([{role:"user", content:instructions() + text}]);
+  try{
+    const r = await S.sample(msgs, {tools:TOOLS, cache:false, onText: t => { if (t.text){ bubble.textContent = t.text; $("log").scrollTop = $("log").scrollHeight; } }});
+    bubble.textContent = r.text || "(no answer)"; $("log").append(bubble); $("log").scrollTop = $("log").scrollHeight;
+    S.history.push({role:"user", content:text}, {role:"assistant", content:r.text || ""});
+  }catch(e){
+    const code = e && e.code;
+    bubble.className = "msg note";
+    bubble.textContent = code === "not_granted" ? "Chat was not allowed for this page. The form, sweeps and validation work without it."
+      : code === "rate_limited" ? "The chat limit was reached. Wait a little and send again. The form still works."
+      : "The chat request failed" + (e && e.message ? " (" + e.message + ")" : "") + ". The form still works.";
+    if (e && e.text) addMsg("bot", e.text);
+  }
+  S.busy = false; $("send").disabled = false;
+}
+$("composer").addEventListener("submit", ev => { ev.preventDefault(); const t = $("q").value; $("q").value = ""; send(t); });
+$("q").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey){ ev.preventDefault(); $("composer").requestSubmit(); } });
+for (const t of ["Run the default wood case and explain the result", "Sweep equivalence ratio from 0.2 to 0.45", "Compare air with 95 % oxygen and steam at 0.5 kg/kg", "Load a published case and compare with the measurement"])
+  $("chips").append(el("button",{class:"chip",type:"button",text:t,onclick:() => send(t)}));
+addMsg("note","Describe a fuel and operating conditions, or use the Inputs tab. The model is equilibrium with stated corrections: it has no tar and no kinetics. See the Method tab for limits.");
+
+boot();
+(async () => { try{ S.sample = window.claude && window.claude.use ? await window.claude.use("sample") : null; }catch(e){ S.sample = null; } })();
+</script>
+</body>
+</html>

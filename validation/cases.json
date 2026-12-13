@@ -1,0 +1,141 @@
+{
+ "statement": "Each case runs the model on the published inputs and sets the result beside the measurement. Nothing in the model is fitted to these data. Equilibrium is an upper bound on conversion: it usually over-predicts hydrogen and under-predicts methane for a real gasifier. Assumptions made where a source is incomplete are listed under each case.",
+ "cases": [
+  {
+   "id": "jayah-t1",
+   "title": "Rubber wood, air-blown downdraft, test T1",
+   "reactor": "Downdraft, air-blown, 80 kWth",
+   "conditions": "Moisture 18.5 % dry basis (15.6 % wet basis), air to fuel ratio 2.03 kg/kg, equivalence ratio 0.326",
+   "inputs": {
+    "C": 50.6,
+    "H": 6.5,
+    "O": 42.0,
+    "N": 0.2,
+    "S": 0.0,
+    "ash": 0.7,
+    "moisture_wet_pct": 15.61,
+    "equivalence_ratio": 0.326,
+    "o2_purity": 0.2095
+   },
+   "measured": {
+    "H2": 17.2,
+    "CO": 19.6,
+    "CO2": 9.9,
+    "CH4": 1.4,
+    "N2": 51.9
+   },
+   "measured_T_C": null,
+   "notes": "The original paper was not available; figures are from two secondary sources that agree on gas composition and air to fuel ratio. Assumptions: moisture is taken as dry basis (the secondary sources conflict on the basis); the equivalence ratio is the value tabulated in the thesis (air to fuel ratio divided by 6.22); sulphur is not reported and is set to zero; the fuel heating value is from the Channiwala-Parikh correlation because the source gives 19.6 MJ/kg without stating higher or lower. The model is not tuned to these data.",
+   "source": {
+    "citation": "Jayah, Aye, Fuller, Stewart, Biomass and Bioenergy 25 (2003) 459-469",
+    "where": "reproduced in Budhathoki, MSc thesis, University of Jyvaskyla, 2013, Tables 4.2 to 4.4, and in Diyoke et al., Applied Thermal Engineering 142 (2018) 444-456, Tables 1 to 3",
+    "read_from": "secondary sources",
+    "url": "https://jyx.jyu.fi/bitstream/handle/123456789/41238/URN%3ANBN%3Afi%3Ajyu-201304231485.pdf?sequence=1"
+   }
+  },
+  {
+   "id": "jayah-t4",
+   "title": "Rubber wood, air-blown downdraft, test T4",
+   "reactor": "Downdraft, air-blown, 80 kWth",
+   "conditions": "Moisture 16.0 % dry basis (13.8 % wet basis), air to fuel ratio 1.96 kg/kg, equivalence ratio 0.315",
+   "inputs": {
+    "C": 50.6,
+    "H": 6.5,
+    "O": 42.0,
+    "N": 0.2,
+    "S": 0.0,
+    "ash": 0.7,
+    "moisture_wet_pct": 13.79,
+    "equivalence_ratio": 0.315,
+    "o2_purity": 0.2095
+   },
+   "measured": {
+    "H2": 17.0,
+    "CO": 18.4,
+    "CO2": 10.6,
+    "CH4": 1.3,
+    "N2": 52.7
+   },
+   "measured_T_C": null,
+   "notes": "The original paper was not available; figures are from two secondary sources that agree on gas composition and air to fuel ratio. Assumptions: moisture is taken as dry basis (the secondary sources conflict on the basis); the equivalence ratio is the value tabulated in the thesis (air to fuel ratio divided by 6.22); sulphur is not reported and is set to zero; the fuel heating value is from the Channiwala-Parikh correlation because the source gives 19.6 MJ/kg without stating higher or lower. The model is not tuned to these data.",
+   "source": {
+    "citation": "Jayah, Aye, Fuller, Stewart, Biomass and Bioenergy 25 (2003) 459-469",
+    "where": "reproduced in Budhathoki, MSc thesis, University of Jyvaskyla, 2013, Tables 4.2 to 4.4, and in Diyoke et al., Applied Thermal Engineering 142 (2018) 444-456, Tables 1 to 3",
+    "read_from": "secondary sources",
+    "url": "https://jyx.jyu.fi/bitstream/handle/123456789/41238/URN%3ANBN%3Afi%3Ajyu-201304231485.pdf?sequence=1"
+   }
+  },
+  {
+   "id": "jayah-t7",
+   "title": "Rubber wood, air-blown downdraft, test T7",
+   "reactor": "Downdraft, air-blown, 80 kWth",
+   "conditions": "Moisture 14.7 % dry basis (12.8 % wet basis), air to fuel ratio 1.86 kg/kg, equivalence ratio 0.299",
+   "inputs": {
+    "C": 50.6,
+    "H": 6.5,
+    "O": 42.0,
+    "N": 0.2,
+    "S": 0.0,
+    "ash": 0.7,
+    "moisture_wet_pct": 12.82,
+    "equivalence_ratio": 0.299,
+    "o2_purity": 0.2095
+   },
+   "measured": {
+    "H2": 15.5,
+    "CO": 19.1,
+    "CO2": 11.4,
+    "CH4": 1.1,
+    "N2": 52.9
+   },
+   "measured_T_C": null,
+   "notes": "The original paper was not available; figures are from two secondary sources that agree on gas composition and air to fuel ratio. Assumptions: moisture is taken as dry basis (the secondary sources conflict on the basis); the equivalence ratio is the value tabulated in the thesis (air to fuel ratio divided by 6.22); sulphur is not reported and is set to zero; the fuel heating value is from the Channiwala-Parikh correlation because the source gives 19.6 MJ/kg without stating higher or lower. The model is not tuned to these data.",
+   "source": {
+    "citation": "Jayah, Aye, Fuller, Stewart, Biomass and Bioenergy 25 (2003) 459-469",
+    "where": "reproduced in Budhathoki, MSc thesis, University of Jyvaskyla, 2013, Tables 4.2 to 4.4, and in Diyoke et al., Applied Thermal Engineering 142 (2018) 444-456, Tables 1 to 3",
+    "read_from": "secondary sources",
+    "url": "https://jyx.jyu.fi/bitstream/handle/123456789/41238/URN%3ANBN%3Afi%3Ajyu-201304231485.pdf?sequence=1"
+   }
+  },
+  {
+   "id": "iisc-oxysteam-sbr1",
+   "title": "Casuarina wood, oxygen-steam downdraft, steam to biomass 1.0 molar",
+   "reactor": "Open-top downdraft fixed bed, oxygen and superheated steam, near ambient pressure",
+   "conditions": "Equivalence ratio 0.18, steam to biomass 1.0 mol/mol (0.646 kg/kg on CH1.4O0.6), oxygen 99 %, oven-dried chips",
+   "inputs": {
+    "C": 52.02,
+    "H": 6.55,
+    "O": 41.43,
+    "N": 0.12,
+    "S": 0.42,
+    "ash": 0.0,
+    "moisture_wet_pct": 0.0,
+    "equivalence_ratio": 0.18,
+    "o2_purity": 0.99,
+    "steam_fuel_ratio": 0.646,
+    "T_steam_C": 150.0
+   },
+   "measured": {
+    "H2": 45.2,
+    "CO": 24.9,
+    "CO2": null,
+    "CH4": null,
+    "N2": null
+   },
+   "measured_T_C": null,
+   "notes": "Only hydrogen and carbon monoxide are tabulated in the source. Assumptions: moisture set to zero (source: below 1 %); steam temperature 150 C (the source says superheated without a figure in the table read); ash is not listed and is set to zero; the analysis is rescaled to 100 %; steam to biomass converted from molar to mass with 27.89 kg/kmol; heating value from the Channiwala-Parikh correlation. The model is not tuned to these data.",
+   "source": {
+    "citation": "Sandeep and Dasappa, International Journal of Energy Research 38 (2014) 174-188, doi 10.1002/er.3019",
+    "where": "Tables III and IV",
+    "read_from": "primary source",
+    "url": "https://doi.org/10.1002/er.3019"
+   }
+  }
+ ],
+ "excluded": [
+  {
+   "citation": "Hannula and Kurkela, Biomass and Bioenergy 38 (2011) 58-67 (steam-oxygen pressurised fluidised bed)",
+   "reason": "The published feed streams do not close the element balance against the published raw gas (oxygen to carbon ratio 1.85 in the listed feeds against 2.15 in the gas), so some inputs (purge streams, bed additives) are not reported. A comparison would not be meaningful."
+  }
+ ]
+}

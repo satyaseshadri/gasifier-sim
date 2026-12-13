@@ -1,0 +1,5 @@
+{
+ "_note": "Default air-blown case (generic wood). Run: python -m gasifier cases/example_air_blown.json",
+ "equivalence_ratio": 0.3,
+ "moisture_wet_pct": 15.0
+}

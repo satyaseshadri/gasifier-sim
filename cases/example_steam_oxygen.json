@@ -1,0 +1,7 @@
+{
+ "_note": "Oxygen-steam example. Run: python -m gasifier cases/example_steam_oxygen.json",
+ "equivalence_ratio": 0.25,
+ "o2_purity": 0.95,
+ "steam_fuel_ratio": 0.5,
+ "moisture_wet_pct": 10.0
+}
